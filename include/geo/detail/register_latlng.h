@@ -10,7 +10,7 @@ BOOST_GEOMETRY_REGISTER_POINT_2D(
     boost::geometry::cs::spherical_equatorial<boost::geometry::degree>, lng_,
     lat_);
 
-BOOST_GEOMETRY_REGISTER_POINT_3D(
+BOOST_GEOMETRY_REGISTER_POINT_2D(
     geo::latlngZ, double,
-    boost::geometry::cs::spherical_equatorial<boost::geometry::degree>,
-    latlng_.lng_, latlng_.lat_, z_);
+    boost::geometry::cs::spherical_equatorial<boost::geometry::degree>, lng_,
+    lat_);

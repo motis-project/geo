@@ -12,7 +12,7 @@ TEST_CASE("make_simplify_mask") {
   };
 
   SUBCASE("all required") {
-    geo::polyline in{px2ll(0, 0, 0), px2ll(50, 0, 0), px2ll(100, 0, 0)};
+    geo::polyline2d in{px2ll(0, 0, 0), px2ll(50, 0, 0), px2ll(100, 0, 0)};
 
     auto const out = make_simplify_mask(in);
     REQUIRE(out.size() == 21);
@@ -23,7 +23,7 @@ TEST_CASE("make_simplify_mask") {
     CHECK(out[0][2] == true);
   }
   SUBCASE("slight deviation") {
-    geo::polyline in{px2ll(0, 0, 0), px2ll(50, 1, 0), px2ll(100, 0, 0)};
+    geo::polyline2d in{px2ll(0, 0, 0), px2ll(50, 1, 0), px2ll(100, 0, 0)};
 
     auto const out = make_simplify_mask(in);
     REQUIRE(out.size() == 21);
@@ -44,8 +44,8 @@ TEST_CASE("make_simplify_mask") {
   }
 
   SUBCASE("recursion") {
-    geo::polyline in{px2ll(0, 0, 0), px2ll(50, 1, 0), px2ll(100, 0, 0),
-                     px2ll(100, 100, 0)};
+    geo::polyline2d in{px2ll(0, 0, 0), px2ll(50, 1, 0), px2ll(100, 0, 0),
+                       px2ll(100, 100, 0)};
 
     auto const out = make_simplify_mask(in, 2);
     REQUIRE(out.size() == 21);
@@ -67,7 +67,7 @@ TEST_CASE("make_simplify_mask") {
   }
 
   SUBCASE("mid level") {
-    geo::polyline in{px2ll(20, 0, 10), px2ll(21, 25, 10), px2ll(20, 50, 10)};
+    geo::polyline2d in{px2ll(20, 0, 10), px2ll(21, 25, 10), px2ll(20, 50, 10)};
 
     auto const out = make_simplify_mask(in);
     REQUIRE(out.size() == 21);

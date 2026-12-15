@@ -20,7 +20,7 @@ using polyline3d = std::vector<latlngZ>;
 using polyline2d = std::vector<latlng>;
 
 template <typename T, typename P>
-concept is_polyline_helper = requires(T t, P p) {
+concept is_polyline_helper = requires(std::remove_cvref_t<T> t, P p) {
   { t.begin() } -> std::convertible_to<decltype(p.begin())>;
   { t.end() } -> std::convertible_to<decltype(p.end())>;
 };
@@ -58,29 +58,48 @@ polyline simplify(polyline const& line, uint32_t const z) {
 }
 
 template <is_polyline polyline = polyline2d>
-polyline extract(polyline const&, std::size_t from, std::size_t to);
+polyline extract(polyline const&, std::size_t from, std::size_t to);  // TODO
 
-template <is_polyline polyline = polyline2d>  // TODO
-inline std::vector<double> serialize(polyline const& p) {
+inline std::vector<double> serialize(polyline2d const& p) {
   std::vector<double> result;
-  result.resize(p.size() * 2);
+  result.reserve(p.size() * 2);
 
-  for (auto i = 0U; i < p.size(); ++i) {
-    result[i * 2] = p[i].lat_;
-    result[i * 2 + 1] = p[i].lng_;
+  for (auto const& ll : p) {
+    result.push_back(ll.lat_);
+    result.push_back(ll.lng_);
   }
 
   return result;
 }
 
-template <typename Container, is_polyline polyline = polyline2d>  // TODO
-inline polyline deserialize(Container const& container) {
-  assert(container.size() % 2 == 0);
-  polyline result;
-  result.reserve(container.size() / 2);
+inline std::vector<double> serialize(polyline3d const& p) {
+  std::vector<double> result;
+  result.reserve(p.size() * 3);
 
-  for (auto i = 0U; i < container.size(); i += 2) {
-    result.emplace_back(container[i], container[i + 1]);
+  for (auto const& ll : p) {
+    result.push_back(ll.lat_);
+    result.push_back(ll.lng_);
+    result.push_back(ll.z_);
+  }
+
+  return result;
+}
+
+template <typename polyline, typename Container>
+inline polyline deserialize(Container const& container) {
+  polyline result;
+  if constexpr (is_polyline_helper<polyline, polyline3d>) {
+    assert(container.size() % 3 == 0);
+    result.reserve(container.size() / 3);
+    for (auto i = 0U; i < container.size(); i += 3) {
+      result.emplace_back(container[i], container[i + 1], container[i + 2]);
+    }
+  } else {
+    assert(container.size() % 2 == 0);
+    result.reserve(container.size() / 2);
+    for (auto i = 0U; i < container.size(); i += 2) {
+      result.emplace_back(container[i], container[i + 1]);
+    }
   }
 
   return result;
