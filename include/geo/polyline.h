@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cassert>
-#include <cinttypes>
 #include <concepts>
 #include <type_traits>
 #include <vector>

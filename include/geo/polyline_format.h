@@ -12,14 +12,18 @@ constexpr int64_t kPolylineMaskBits = 5;
 constexpr int64_t kPolylineCurrMask = 0b11111;
 constexpr int64_t kPolylineRestMask = ~kPolylineCurrMask;
 
-// std::pow is sadly not constexpr
-inline constexpr int64_t pow(int64_t const base, int64_t const exp) {
-  return exp == 0 ? 1 : base * pow(base, exp - 1);
+template <int64_t base, int64_t exp>
+constexpr int64_t pow() {
+  if constexpr (exp == 0) {
+    return 1;
+  } else {
+    return base * pow<base, exp - 1>();
+  }
 }
 
 template <int64_t Precision = 5>
 struct polyline_encoder {
-  static constexpr auto const kPrecision = pow(10, Precision);
+  static constexpr auto const kPrecision = pow<10, Precision>();
 
   void reset() {
     last_lat_ = 0;
@@ -113,7 +117,7 @@ std::string encode_polyline(geo::polyline const& polyline) {
 
 template <int64_t Precision = 5>
 geo::polyline decode_polyline(std::string_view const str) {
-  constexpr auto const kPrecision = pow(10, Precision);
+  constexpr auto const kPrecision = pow<10, Precision>();
   int64_t lat{0};
   int64_t lng{0};
 
