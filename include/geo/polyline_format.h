@@ -1,9 +1,13 @@
 #pragma once
 
 #include <cmath>
+#include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
+#include "geo/latlng.h"
 #include "geo/polyline.h"
 
 namespace geo {
@@ -12,24 +16,30 @@ constexpr int64_t kPolylineMaskBits = 5;
 constexpr int64_t kPolylineCurrMask = 0b11111;
 constexpr int64_t kPolylineRestMask = ~kPolylineCurrMask;
 
-// std::pow is sadly not constexpr
-inline constexpr int64_t pow(int64_t const base, int64_t const exp) {
-  return exp == 0 ? 1 : base * pow(base, exp - 1);
+template <int64_t base, int64_t exp>
+constexpr int64_t pow() {
+  if constexpr (exp == 0) {
+    return 1;
+  } else {
+    return base * pow<base, exp - 1>();
+  }
 }
 
-template <int64_t Precision = 5>
+template <int64_t Precision = 5, int64_t PrecisionZ = 0>
 struct polyline_encoder {
-  static constexpr auto const kPrecision = pow(10, Precision);
+  static constexpr auto const kPrecision = pow<10, Precision>();
+  static constexpr auto const kPrecisionZ = pow<10, PrecisionZ>();
 
   void reset() {
     last_lat_ = 0;
     last_lng_ = 0;
+    last_z_ = 0;
     buf_.clear();
   }
 
-  void push(geo::latlng const ll) {
-    int64_t const lat = std::llround(ll.lat_ * kPrecision);
-    int64_t const lng = std::llround(ll.lng_ * kPrecision);
+  void push(latlng const& ll) {
+    int64_t const lat = std::llrint(ll.lat_ * kPrecision);
+    int64_t const lng = std::llrint(ll.lng_ * kPrecision);
 
     push_difference(lat - last_lat_);
     push_difference(lng - last_lng_);
@@ -38,8 +48,15 @@ struct polyline_encoder {
     last_lng_ = lng;
   }
 
-  bool push_nonzero_diff(geo::latlng const ll,
-                         int64_t const simplification = 0) {
+  void push(latlngZ const& ll) {
+    push(ll.latlng_);
+
+    auto const z = std::llrint(ll.z_ * kPrecisionZ);
+    push_difference(z - last_z_);
+    last_z_ = z;
+  }
+
+  bool push_nonzero_diff(latlng const ll, int64_t const simplification = 0) {
     int64_t const lat = std::llrint(ll.lat_ * kPrecision);
     int64_t const lng = std::llrint(ll.lng_ * kPrecision);
 
@@ -52,9 +69,20 @@ struct polyline_encoder {
       last_lat_ = lat;
       last_lng_ = lng;
       return true;
-    } else {
-      return false;
     }
+    return false;
+  }
+
+  bool push_nonzero_diff(latlngZ const& ll, int64_t const simplification = 0) {
+    if (push_nonzero_diff(ll.latlng_, simplification)) {
+      int64_t const z = std::llrint(ll.z_ * kPrecisionZ);
+      push_difference(z - last_z_);
+      last_z_ = z;
+
+      return true;
+    }
+
+    return false;
   }
 
   void push_difference(int64_t diff) {
@@ -82,6 +110,7 @@ struct polyline_encoder {
 
   int64_t last_lat_{0};
   int64_t last_lng_{0};
+  int64_t last_z_{0};
   std::string buf_;
 };
 
@@ -102,20 +131,42 @@ auto with_polyline_encoder(int8_t const precision, Fn&& fn) {
   }
 }
 
-template <int64_t Precision = 5>
-std::string encode_polyline(geo::polyline const& polyline) {
-  polyline_encoder<Precision> enc;
-  for (auto const ll : polyline) {
+template <typename Fn>
+auto with_polyline_encoder(int8_t const precision, int8_t const precision_z,
+                           Fn&& fn) {
+  auto const tmp = [&]<int8_t p>(polyline_encoder<p, 0>) {
+    switch (precision_z) {
+      case 0: return fn(polyline_encoder<p, 0>{});
+      case 1: return fn(polyline_encoder<p, 1>{});
+      case 2: return fn(polyline_encoder<p, 2>{});
+      case 3: return fn(polyline_encoder<p, 3>{});
+      case 4: return fn(polyline_encoder<p, 4>{});
+      case 5: return fn(polyline_encoder<p, 5>{});
+      case 6: return fn(polyline_encoder<p, 6>{});
+      case 7: return fn(polyline_encoder<p, 7>{});
+      default:
+        throw std::runtime_error(
+            "unsupported precision (Z-value) for polyline encoder. supported "
+            "are [0, 7]");
+    }
+  };
+
+  return with_polyline_encoder(precision, tmp);
+}
+
+template <is_polyline polyline, int64_t Precision = 5, int64_t PrecisionZ = 0>
+std::string encode_polyline(polyline const& poly) {
+  polyline_encoder<Precision, PrecisionZ> enc;
+  for (auto const ll : poly) {
     enc.push(ll);
   }
   return std::move(enc.buf_);
 }
 
-template <int64_t Precision = 5>
-geo::polyline decode_polyline(std::string_view const str) {
-  constexpr auto const kPrecision = pow(10, Precision);
-  int64_t lat{0};
-  int64_t lng{0};
+template <is_polyline Polyline, int64_t Precision = 5, int64_t PrecisionZ = 0>
+Polyline decode_polyline(std::string_view const str) {
+  constexpr auto const kPrecision = pow<10, Precision>();
+  constexpr auto const kPrecisionZ = pow<10, PrecisionZ>();
 
   auto const read = [](char const** first, char const* last) {
     int64_t buf{0};
@@ -134,13 +185,29 @@ geo::polyline decode_polyline(std::string_view const str) {
 
   char const* first = str.data();
   char const* last = str.data() + str.size();
+  Polyline polyline;
 
-  geo::polyline polyline;
-  while (first != last) {
-    lat += read(&first, last);
-    lng += read(&first, last);
-    polyline.emplace_back(geo::latlng{static_cast<double>(lat) / kPrecision,
-                                      static_cast<double>(lng) / kPrecision});
+  if constexpr (is_polyline_helper<Polyline, polyline3d>) {
+    int64_t lat{0};
+    int64_t lng{0};
+    int64_t z{0};
+    while (first != last) {
+      lat += read(&first, last);
+      lng += read(&first, last);
+      z += read(&first, last);
+      polyline.emplace_back(latlng{static_cast<double>(lat) / kPrecision,
+                                   static_cast<double>(lng) / kPrecision},
+                            static_cast<double>(z) / kPrecisionZ);
+    }
+  } else {  // polyline2d
+    int64_t lat{0};
+    int64_t lng{0};
+    while (first != last) {
+      lat += read(&first, last);
+      lng += read(&first, last);
+      polyline.emplace_back(static_cast<double>(lat) / kPrecision,
+                            static_cast<double>(lng) / kPrecision);
+    }
   }
   return polyline;
 }

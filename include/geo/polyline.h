@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cassert>
-#include <cinttypes>
+#include <concepts>
 #include <vector>
 
 #include "utl/pairwise.h"
@@ -10,13 +10,30 @@
 
 namespace geo {
 
-using polyline = std::vector<latlng>;
+struct latlngZ {
+  latlng latlng_{};
+  decltype(latlng::lat_) z_{0};
+};
+using polyline3d = std::vector<latlngZ>;
+using polyline2d = std::vector<latlng>;
 
+template <typename T, typename P>
+concept is_polyline_helper = requires(std::remove_cvref_t<T> t, P p) {
+  { t.begin() } -> std::convertible_to<decltype(p.begin())>;
+  { t.end() } -> std::convertible_to<decltype(p.end())>;
+};
+template <typename T>
+concept is_polyline =
+    is_polyline_helper<T, polyline2d> || is_polyline_helper<T, polyline3d>;
+
+template <is_polyline polyline>
 double length(polyline const&);
 
-polyline simplify(polyline const&, double max_distance);
+template <is_polyline polyline>
+polyline simplify(polyline const&, double);
 
-template <int TileSize, int MaxZoomLevel = 20>
+template <int TileSize, int MaxZoomLevel = 20,
+          is_polyline polyline = polyline2d>
 polyline simplify(polyline const& line, uint32_t const z) {
   assert(z < MaxZoomLevel);
 
@@ -38,28 +55,58 @@ polyline simplify(polyline const& line, uint32_t const z) {
   return simplify(line, lut.values[z]);
 }
 
-polyline extract(polyline const&, std::size_t from, std::size_t to);
+template <is_polyline polyline = polyline2d>
+polyline extract(polyline const& p, std::size_t from, std::size_t to) {
+  polyline result;
+  result.reserve(std::abs(static_cast<int>(from) - static_cast<int>(to)) + 1);
+  int const inc = (from < to) ? 1 : -1;
+  for (int i = from; i != (static_cast<int>(to) + inc); i += inc) {
+    result.push_back(p[i]);
+  }
+  return result;
+}
 
-inline std::vector<double> serialize(polyline const& p) {
+inline std::vector<double> serialize(polyline2d const& p) {
   std::vector<double> result;
-  result.resize(p.size() * 2);
+  result.reserve(p.size() * 2);
 
-  for (auto i = 0U; i < p.size(); ++i) {
-    result[i * 2] = p[i].lat_;
-    result[i * 2 + 1] = p[i].lng_;
+  for (auto const& ll : p) {
+    result.push_back(ll.lat_);
+    result.push_back(ll.lng_);
   }
 
   return result;
 }
 
-template <typename Container>
-inline polyline deserialize(Container const& container) {
-  assert(container.size() % 2 == 0);
-  polyline result;
-  result.reserve(container.size() / 2);
+inline std::vector<double> serialize(polyline3d const& p) {
+  std::vector<double> result;
+  result.reserve(p.size() * 3);
 
-  for (auto i = 0U; i < container.size(); i += 2) {
-    result.emplace_back(container[i], container[i + 1]);
+  for (auto const& ll : p) {
+    result.push_back(ll.latlng_.lat_);
+    result.push_back(ll.latlng_.lng_);
+    result.push_back(ll.z_);
+  }
+
+  return result;
+}
+
+template <typename polyline, typename Container>
+inline polyline deserialize(Container const& container) {
+  polyline result;
+  if constexpr (is_polyline_helper<polyline, polyline3d>) {
+    assert(container.size() % 3 == 0);
+    result.reserve(container.size() / 3);
+    for (auto i = 0U; i < container.size(); i += 3) {
+      result.emplace_back(latlng{container[i], container[i + 1]},
+                          container[i + 2]);
+    }
+  } else {
+    assert(container.size() % 2 == 0);
+    result.reserve(container.size() / 2);
+    for (auto i = 0U; i < container.size(); i += 2) {
+      result.emplace_back(container[i], container[i + 1]);
+    }
   }
 
   return result;
@@ -72,18 +119,25 @@ struct polyline_candidate {
   }
 
   double distance_to_polyline_;
-  geo::latlng best_;
+  latlng best_;
   std::size_t segment_idx_;
 };
 
-template <typename Candidate = polyline_candidate, typename Polyline>
-Candidate distance_to_polyline(latlng const& x, Polyline&& c) {
+template <is_polyline Polyline, typename Candidate = polyline_candidate>
+Candidate distance_to_polyline(latlng const& x, Polyline&& polyline) {
   auto min = std::numeric_limits<double>::max();
   auto best = latlng{};
   auto best_segment_idx = 0U;
   auto segment_idx = 0U;
-  for (auto const [a, b] : utl::pairwise(c)) {
-    auto const candidate = closest_on_segment(x, a, b);
+  auto const get = [](auto const& x) {
+    if constexpr (is_polyline_helper<Polyline, polyline3d>) {
+      return x.latlng_;
+    } else {
+      return x;
+    }
+  };
+  for (auto const [a, b] : utl::pairwise(polyline)) {
+    auto const candidate = closest_on_segment(x, get(a), get(b));
     auto const dist = distance(x, candidate);
     if (dist < min) {
       min = dist;
@@ -95,16 +149,23 @@ Candidate distance_to_polyline(latlng const& x, Polyline&& c) {
   return {min, best, best_segment_idx};
 }
 
-template <typename Candidate = polyline_candidate, typename Polyline>
+template <typename Candidate = polyline_candidate, is_polyline Polyline>
 Candidate approx_squared_distance_to_polyline(
-    latlng const& x, Polyline&& c, double approx_distance_lng_degrees) {
+    latlng const& x, Polyline&& polyline, double approx_distance_lng_degrees) {
   auto min = std::numeric_limits<double>::max();
   auto best = latlng{};
   auto best_segment_idx = 0U;
   auto segment_idx = 0U;
-  for (auto const [a, b] : utl::pairwise(c)) {
-    auto const [candidate, squared_dist] =
-        approx_closest_on_segment(x, a, b, approx_distance_lng_degrees);
+  auto const get = [](auto const&& x) consteval {
+    if constexpr (is_polyline_helper<Polyline, polyline3d>) {
+      return latlng{x.lat_, x.lng_};
+    } else {
+      return x;
+    }
+  };
+  for (auto const [a, b] : utl::pairwise(polyline)) {
+    auto const [candidate, squared_dist] = approx_closest_on_segment(
+        x, get(a), get(b), approx_distance_lng_degrees);
     if (squared_dist < min) {
       min = squared_dist;
       best = candidate;

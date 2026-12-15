@@ -156,8 +156,8 @@ simplify_mask_t make_simplify_mask(Polyline const& line,
 }
 
 template <>
-inline simplify_mask_t make_simplify_mask<geo::polyline>(
-    geo::polyline const& input, uint32_t const pixel_precision) {
+inline simplify_mask_t make_simplify_mask<geo::polyline2d>(
+    geo::polyline2d const& input, uint32_t const pixel_precision) {
   using proj = webmercator<4096, kMaxSimplifyZoomLevel>;
 
   std::vector<pixel_xy> line;
