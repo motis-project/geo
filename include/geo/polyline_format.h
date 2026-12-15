@@ -185,17 +185,7 @@ Polyline decode_polyline(std::string_view const str) {
   char const* last = str.data() + str.size();
   Polyline polyline;
 
-  auto const decode2d = [&]() {
-    int64_t lat{0};
-    int64_t lng{0};
-    while (first != last) {
-      lat += read(&first, last);
-      lng += read(&first, last);
-      polyline.emplace_back(geo::latlng{static_cast<double>(lat) / kPrecision,
-                                        static_cast<double>(lng) / kPrecision});
-    }
-  };
-  auto const decode3d = [&]() {
+  if constexpr (is_polyline_helper<Polyline, polyline3d>) {
     int64_t lat{0};
     int64_t lng{0};
     int64_t z{0};
@@ -203,17 +193,19 @@ Polyline decode_polyline(std::string_view const str) {
       lat += read(&first, last);
       lng += read(&first, last);
       z += read(&first, last);
-      polyline.emplace_back(
-          latlngZ{latlng{static_cast<double>(lat) / kPrecision,
-                         static_cast<double>(lng) / kPrecision},
-                  static_cast<double>(z) / kPrecisionZ});
+      polyline.emplace_back(static_cast<double>(lat) / kPrecision,
+                            static_cast<double>(lng) / kPrecision,
+                            static_cast<double>(z) / kPrecisionZ);
     }
-  };
-
-  if constexpr (is_polyline_helper<Polyline, polyline3d>) {
-    decode3d();
-  } else {
-    decode2d();
+  } else {  // polyline2d
+    int64_t lat{0};
+    int64_t lng{0};
+    while (first != last) {
+      lat += read(&first, last);
+      lng += read(&first, last);
+      polyline.emplace_back(static_cast<double>(lat) / kPrecision,
+                            static_cast<double>(lng) / kPrecision);
+    }
   }
   return polyline;
 }

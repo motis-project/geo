@@ -3,7 +3,7 @@
 #include "geo/box.h"
 
 TEST_CASE("basic_box") {
-  geo::polyline line{{49.980557, 9.143697}, {50.002645, 9.072252}};
+  geo::polyline2d line{{49.980557, 9.143697}, {50.002645, 9.072252}};
 
   auto const sut = geo::box{line};
 

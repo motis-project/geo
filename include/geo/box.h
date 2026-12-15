@@ -22,13 +22,13 @@ struct box {
       : min_{std::min(a.lat_, b.lat_), std::min(a.lng_, b.lng_)},
         max_{std::max(a.lat_, b.lat_), std::max(a.lng_, b.lng_)} {}
 
-  explicit box(polyline const& line) : box{} { extend(line); }
+  explicit box(polyline2d const& line) : box{} { extend(line); }
 
   box(latlng const& center, double const dist_in_m) : box{center, center} {
     extend(dist_in_m);
   }
 
-  void extend(polyline const& line) {
+  void extend(polyline2d const& line) {
     for (auto const& pos : line) {
       extend(pos);
     }

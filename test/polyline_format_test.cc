@@ -1,5 +1,6 @@
 #include "doctest/doctest.h"
 
+#include "geo/latlng.h"
 #include "geo/polyline.h"
 #include "geo/polyline_format.h"
 
@@ -37,7 +38,12 @@ TEST_CASE("path_polyline3d_format_test_heremaps_polyline") {
   CHECK("oz5xJ67i1Boz5xJ1B7P1BzIhazIxL7YxL" == encoded);
 
   auto const decoded = geo::decode_polyline<geo::polyline3d>(encoded);
-  CHECK(original == decoded);
+  REQUIRE(original.size() == decoded.size());
+  for (auto i = 0U; i < decoded.size(); ++i) {
+    CHECK(geo::latlng{original[i].lat_, original[i].lng_} ==
+          geo::latlng{decoded[i].lat_, decoded[i].lng_});
+    CHECK(original[i].z_ == decoded[i].z_);
+  }
 }
 
 TEST_CASE("polyline2d_format_precision_6") {

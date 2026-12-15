@@ -122,7 +122,7 @@ Candidate distance_to_polyline(latlng const& x, Polyline&& polyline) {
   auto best = latlng{};
   auto best_segment_idx = 0U;
   auto segment_idx = 0U;
-  auto const get = [](auto const&& x) consteval {
+  auto const get = [](auto const x) consteval {
     if constexpr (is_polyline_helper<Polyline, polyline3d>) {
       return latlng{x.lat_, x.lng_};
     } else {
