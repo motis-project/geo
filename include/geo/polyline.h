@@ -2,7 +2,6 @@
 
 #include <cassert>
 #include <concepts>
-#include <type_traits>
 #include <vector>
 
 #include "utl/pairwise.h"
@@ -92,24 +91,24 @@ struct polyline_candidate {
   }
 
   double distance_to_polyline_;
-  geo::latlng best_;
+  latlng best_;
   std::size_t segment_idx_;
 };
 
-template <typename Candidate = polyline_candidate, is_polyline polyline>
-Candidate distance_to_polyline(latlng const& x, polyline&& c) {
+template <is_polyline Polyline, typename Candidate = polyline_candidate>
+Candidate distance_to_polyline(latlng const& x, Polyline&& polyline) {
   auto min = std::numeric_limits<double>::max();
   auto best = latlng{};
   auto best_segment_idx = 0U;
   auto segment_idx = 0U;
   auto const get = [](auto const&& x) consteval {
-    if constexpr (is_polyline_helper<polyline, polyline3d>) {
+    if constexpr (is_polyline_helper<Polyline, polyline3d>) {
       return x.latlng_;
     } else {
       return x;
     }
   };
-  for (auto const [a, b] : utl::pairwise(c)) {
+  for (auto const [a, b] : utl::pairwise(polyline)) {
     auto const candidate = closest_on_segment(x, get(a), get(b));
     auto const dist = distance(x, candidate);
     if (dist < min) {
@@ -122,21 +121,21 @@ Candidate distance_to_polyline(latlng const& x, polyline&& c) {
   return {min, best, best_segment_idx};
 }
 
-template <typename Candidate = polyline_candidate, is_polyline polyline>
+template <typename Candidate = polyline_candidate, is_polyline Polyline>
 Candidate approx_squared_distance_to_polyline(
-    latlng const& x, polyline&& c, double approx_distance_lng_degrees) {
+    latlng const& x, Polyline&& polyline, double approx_distance_lng_degrees) {
   auto min = std::numeric_limits<double>::max();
   auto best = latlng{};
   auto best_segment_idx = 0U;
   auto segment_idx = 0U;
   auto const get = [](auto const&& x) consteval {
-    if constexpr (is_polyline_helper<polyline, polyline3d>) {
+    if constexpr (is_polyline_helper<Polyline, polyline3d>) {
       return x.latlng_;
     } else {
       return x;
     }
   };
-  for (auto const [a, b] : utl::pairwise(c)) {
+  for (auto const [a, b] : utl::pairwise(polyline)) {
     auto const [candidate, squared_dist] = approx_closest_on_segment(
         x, get(a), get(b), approx_distance_lng_degrees);
     if (squared_dist < min) {
