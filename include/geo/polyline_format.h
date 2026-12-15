@@ -49,7 +49,7 @@ struct polyline_encoder {
   }
 
   void push(latlngZ const& ll) {
-    push(ll.latlng_);
+    push({ll.lat_, ll.lng_});
 
     auto const z = std::llrint(ll.z_ * kPrecisionZ);
     push_difference(z - last_z_);
@@ -75,7 +75,7 @@ struct polyline_encoder {
   }
 
   bool push_nonzero_diff(latlngZ const& ll, int64_t const simplification = 0) {
-    if (push_nonzero_diff(ll.latlng_, simplification)) {
+    if (push_nonzero_diff({ll.lat_, ll.lng_}, simplification)) {
       int64_t const z = std::llrint(ll.z_ * kPrecisionZ);
       push_difference(z - last_z_);
       last_z_ = z;
