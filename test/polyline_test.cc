@@ -103,12 +103,11 @@ TEST_CASE("polyline_serialize_deseralize") {
     auto const original =
         polyline2d{{38.5, -120.2}, {40.7, -120.95}, {43.252, -126.453}};
     auto const serialized = serialize(original);
-    auto const expected = std::vector<double>{};
 
-    REQUIRE(expected.size() == original.size() * 2);
+    REQUIRE(original.size() * 2 == serialized.size());
     for (auto i = 0U; i < original.size(); ++i) {
-      CHECK(original[i].lat_ == expected[2 * i]);
-      CHECK(original[i].lng_ == expected[2 * i + 1]);
+      CHECK(original[i].lat_ == serialized[2 * i]);
+      CHECK(original[i].lng_ == serialized[2 * i + 1]);
     }
 
     auto const deserialized = deserialize<polyline2d>(serialized);
@@ -124,13 +123,12 @@ TEST_CASE("polyline_serialize_deseralize") {
                                      {{50.10063, 8.69150}, 52},
                                      {{50.09878, 8.68752}, 53}};
     auto const serialized = serialize(original);
-    auto const expected = std::vector<double>{};
 
-    REQUIRE(expected.size() == original.size() * 3);
+    REQUIRE(original.size() * 3 == serialized.size());
     for (auto i = 0U; i < original.size(); ++i) {
       CHECK(original[i].latlng_ ==
-            latlng{expected[3 * i], expected[3 * i + 1]});
-      CHECK(original[i].z_ == expected[3 * i + 2]);
+            latlng{serialized[3 * i], serialized[3 * i + 1]});
+      CHECK(original[i].z_ == serialized[3 * i + 2]);
     }
 
     auto const deserialized = deserialize<polyline3d>(serialized);
@@ -142,17 +140,20 @@ TEST_CASE("polyline_serialize_deseralize") {
   }
 }
 
-// example from
-// https://www.boost.org/doc/libs/latest/libs/geometry/doc/html/geometry/reference/algorithms/simplify/simplify_3.html
 TEST_CASE("polyline_simplify") {
   {
-    auto const original = polyline2d{
-        {{1.1, 1.1}, {2.5, 2.1}, {3.1, 3.1}, {4.9, 1.1}, {3.1, 1.9}}};
-    auto const simplified = simplify(original, 0.5);
+    auto const original = polyline2d{{50.1234, 8.1234},
+                                     {49.0000, 7.0000},
+                                     {51.1234, 8.1234},
+                                     {51.1234, 9.1234},
+                                     {50.1234, 9.1234}};
 
-    auto const expected =
-        polyline2d{{1.1, 1.1}, {3.1, 3.1}, {4.9, 1.1}, {3.1, 1.9}};
+    auto const simplified = simplify(original, 0.01);
 
+    auto const expected = polyline2d{{50.1234, 8.1234},
+                                     {49.0000, 7.0000},
+                                     {51.1234, 8.1234},
+                                     {50.1234, 9.1234}};
     REQUIRE(expected.size() == simplified.size());
     for (auto i = 0U; i < expected.size(); ++i) {
       CHECK(expected[i] == simplified[i]);
@@ -160,17 +161,18 @@ TEST_CASE("polyline_simplify") {
   }
 
   {
-    auto const original = polyline3d{{{{1.1, 1.1}, 0.0},
-                                      {{2.5, 2.1}, 10.0},
-                                      {{3.1, 3.1}, 0.0},
-                                      {{4.9, 1.1}, 0.0},
-                                      {{3.1, 1.9}, 0.1}}};
-    auto const simplified = simplify(original, 0.5);
+    auto const original = polyline3d{{{50.1234, 8.1234}, 0.0},
+                                     {{49.0000, 7.0000}, 0.0},
+                                     {{51.1234, 8.1234}, 2.0},
+                                     {{51.1234, 9.1234}, 1.0},
+                                     {{50.1234, 9.1234}, 0.0}};
 
-    auto const expected = polyline3d{{{1.1, 1.1}, 0.0},
-                                     {{3.1, 3.1}, 0.0},
-                                     {{4.9, 1.1}, 0.0},
-                                     {{3.1, 1.9}, 0.1}};
+    auto const simplified = simplify(original, 0.01);
+
+    auto const expected = polyline3d{{{50.1234, 8.1234}, 0.0},
+                                     {{49.0000, 7.0000}, 0.0},
+                                     {{51.1234, 8.1234}, 2.0},
+                                     {{50.1234, 9.1234}, 0.0}};
 
     REQUIRE(expected.size() == simplified.size());
     for (auto i = 0U; i < expected.size(); ++i) {

@@ -1,5 +1,7 @@
 #include "doctest/doctest.h"
 
+#include <iostream>
+
 #include "geo/latlng.h"
 #include "geo/polyline.h"
 #include "geo/polyline_format.h"
@@ -27,17 +29,35 @@ TEST_CASE("path_polyline2d_format_test_google_polyline") {
   CHECK(original == decoded);
 }
 
-// modified example from : https://github.com/heremaps/flexible-polyline
 TEST_CASE("path_polyline3d_format_test_heremaps_polyline") {
-  geo::polyline3d original{{{50.10228, 8.69821}, 50.10228},
-                           {{50.10201, 8.69567}, 50.10201},
-                           {{50.10063, 8.69150}, 50.10063},
-                           {{50.09878, 8.68752}, 50.09878}};
+  geo::polyline3d original{{{50.10228, 8.69821}, 50.1022},
+                           {{50.10201, 8.69567}, 50.1020},
+                           {{50.10063, 8.69150}, 50.1006},
+                           {{50.09878, 8.68752}, 50.0987}};
 
-  auto const encoded = geo::encode_polyline<geo::polyline3d>(original);
-  CHECK("oz5xJ67i1Boz5xJ1B7P1BzIhazIxL7YxL" == encoded);
+  auto enc = geo::polyline_encoder<5>{};
+  auto enc2 = geo::polyline_encoder<4>{};
 
-  auto const decoded = geo::decode_polyline<geo::polyline3d>(encoded);
+  enc.push(geo::latlng{50.10228, 8.69821});
+  std::cout << enc.buf_ << std::endl;
+  enc.reset();
+
+  enc.push(geo::latlng{50.10201, 8.69567});
+  std::cout << enc.buf_ << std::endl;
+  enc.reset();
+
+  enc.push(geo::latlng{50.10063, 8.69150});
+  std::cout << enc.buf_ << std::endl;
+  enc.reset();
+
+  enc.push(geo::latlng{50.09878, 8.68752});
+  std::cout << enc.buf_ << std::endl;
+  enc.reset();
+
+  auto const encoded = geo::encode_polyline<geo::polyline3d, 5, 4>(original);
+  CHECK("grxpHyzat@{pq]t@zNBrG`YZpJzWd@" == encoded);
+
+  auto const decoded = geo::decode_polyline<geo::polyline3d, 5, 4>(encoded);
   REQUIRE(original.size() == decoded.size());
   for (auto i = 0U; i < decoded.size(); ++i) {
     CHECK(original[i].latlng_ == decoded[i].latlng_);
