@@ -1,7 +1,6 @@
 #pragma once
 
 #include "boost/geometry/geometries/register/point.hpp"
-#include <boost/geometry/core/cs.hpp>
 
 #include "geo/latlng.h"
 #include "geo/polyline.h"
@@ -14,5 +13,4 @@ BOOST_GEOMETRY_REGISTER_POINT_2D(
 BOOST_GEOMETRY_REGISTER_POINT_3D(
     geo::latlngZ, double,
     boost::geometry::cs::spherical_equatorial<boost::geometry::degree>,
-    latlng_.lng_, latlng_.lat_, z_
-);
+    latlng_.lng_, latlng_.lat_, z_);
