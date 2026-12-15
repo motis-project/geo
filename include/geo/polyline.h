@@ -26,11 +26,11 @@ template <typename T>
 concept is_polyline =
     is_polyline_helper<T, polyline2d> || is_polyline_helper<T, polyline3d>;
 
-template <is_polyline polyline = polyline2d>
+template <is_polyline polyline>
 double length(polyline const&);
 
-template <is_polyline polyline = polyline2d>
-polyline simplify(polyline const&, double max_distance);
+template <is_polyline polyline>
+polyline simplify(polyline const&, double);
 
 template <int TileSize, int MaxZoomLevel = 20,
           is_polyline polyline = polyline2d>
@@ -56,7 +56,15 @@ polyline simplify(polyline const& line, uint32_t const z) {
 }
 
 template <is_polyline polyline = polyline2d>
-polyline extract(polyline const&, std::size_t from, std::size_t to);  // TODO
+polyline extract(polyline const& p, std::size_t from, std::size_t to) {
+  polyline result;
+  result.reserve(std::abs(static_cast<int>(from) - static_cast<int>(to)) + 1);
+  int const inc = (from < to) ? 1 : -1;
+  for (int i = from; i != (static_cast<int>(to) + inc); i += inc) {
+    result.push_back(p[i]);
+  }
+  return result;
+}
 
 inline std::vector<double> serialize(polyline2d const& p) {
   std::vector<double> result;

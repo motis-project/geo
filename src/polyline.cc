@@ -8,26 +8,29 @@
 
 namespace geo {
 
-template <is_polyline polyline>
-double length(polyline const& p) {
+template <>
+double length<polyline2d>(polyline2d const& p) {
   return boost::geometry::length(p) * kEarthRadiusMeters;
 }
 
-template <is_polyline polyline>
-polyline simplify(polyline const& p, double const max_distance) {
-  polyline result;
+template <>
+double length<polyline3d>(polyline3d const& p) {
+  return boost::geometry::length(p) * kEarthRadiusMeters;
+}
+
+template <>
+polyline2d simplify<polyline2d>(polyline2d const& p,
+                                double const max_distance) {
+  polyline2d result;
   boost::geometry::simplify(p, result, max_distance);
   return result;
 }
 
-template <is_polyline polyline>
-polyline extract(polyline const& p, size_t const from, size_t const to) {
-  polyline result;
-  result.reserve(std::abs(static_cast<int>(from) - static_cast<int>(to)) + 1);
-  int const inc = (from < to) ? 1 : -1;
-  for (int i = from; i != (static_cast<int>(to) + inc); i += inc) {
-    result.push_back(p[i]);
-  }
+template <>
+polyline3d simplify<polyline3d>(polyline3d const& p,
+                                double const max_distance) {
+  polyline3d result;
+  boost::geometry::simplify(p, result, max_distance);
   return result;
 }
 
