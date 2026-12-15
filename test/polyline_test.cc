@@ -22,11 +22,10 @@ TEST_CASE("polylineDistanceToPolyline_pointBeforeLine_getStartPoint") {
     CHECK(closest.best_ == start_coordinate);
   }
   {
-    auto const graph = polyline3d{{0.0F, 0.0F, 1.0F}, {1.0F, 0.0F, 0.0F}};
+    auto const graph = polyline3d{{{0.0F, 0.0F}, 1.0F}, {{1.0F, 0.0F}, 0.0F}};
     auto const closest = distance_to_polyline(test_point, graph);
 
-    auto const start_coordinate =
-        latlng{graph.front().lat_, graph.front().lng_};
+    auto const start_coordinate = graph.front().latlng_;
     CHECK(closest.distance_to_polyline_ ==
           distance(test_point, start_coordinate));
     CHECK(closest.best_ == start_coordinate);
@@ -120,16 +119,16 @@ TEST_CASE("polyline_serialize_deseralize") {
   }
 
   {
-    auto const original = polyline3d{{50.10228, 8.69821, 50},
-                                     {50.10201, 8.69567, 51},
-                                     {50.10063, 8.69150, 52},
-                                     {50.09878, 8.68752, 53}};
+    auto const original = polyline3d{{{50.10228, 8.69821}, 50},
+                                     {{50.10201, 8.69567}, 51},
+                                     {{50.10063, 8.69150}, 52},
+                                     {{50.09878, 8.68752}, 53}};
     auto const serialized = serialize(original);
     auto const expected = std::vector<double>{};
 
     REQUIRE(expected.size() == original.size() * 3);
     for (auto i = 0U; i < original.size(); ++i) {
-      CHECK(latlng{original[i].lat_, original[i].lng_} ==
+      CHECK(original[i].latlng_ ==
             latlng{expected[3 * i], expected[3 * i + 1]});
       CHECK(original[i].z_ == expected[3 * i + 2]);
     }
@@ -137,8 +136,7 @@ TEST_CASE("polyline_serialize_deseralize") {
     auto const deserialized = deserialize<polyline3d>(serialized);
     REQUIRE(original.size() == deserialized.size());
     for (auto i = 0U; i < original.size(); ++i) {
-      CHECK(latlng{original[i].lat_, original[i].lng_} ==
-            latlng{deserialized[i].lat_, deserialized[i].lng_});
+      CHECK(original[i].latlng_ == deserialized[i].latlng_);
       CHECK(original[i].z_ == deserialized[i].z_);
     }
   }
@@ -162,20 +160,21 @@ TEST_CASE("polyline_simplify") {
   }
 
   {
-    auto const original = polyline3d{{{1.1, 1.1, 0.0},
-                                      {2.5, 2.1, 10.0},
-                                      {3.1, 3.1, 0.0},
-                                      {4.9, 1.1, 0.0},
-                                      {3.1, 1.9, 0.1}}};
+    auto const original = polyline3d{{{{1.1, 1.1}, 0.0},
+                                      {{2.5, 2.1}, 10.0},
+                                      {{3.1, 3.1}, 0.0},
+                                      {{4.9, 1.1}, 0.0},
+                                      {{3.1, 1.9}, 0.1}}};
     auto const simplified = simplify(original, 0.5);
 
-    auto const expected = polyline3d{
-        {1.1, 1.1, 0.0}, {3.1, 3.1, 0.0}, {4.9, 1.1, 0.0}, {3.1, 1.9, 0.1}};
+    auto const expected = polyline3d{{{1.1, 1.1}, 0.0},
+                                     {{3.1, 3.1}, 0.0},
+                                     {{4.9, 1.1}, 0.0},
+                                     {{3.1, 1.9}, 0.1}};
 
     REQUIRE(expected.size() == simplified.size());
     for (auto i = 0U; i < expected.size(); ++i) {
-      CHECK(latlng{expected[i].lat_, expected[i].lng_} ==
-            latlng{simplified[i].lat_, simplified[i].lng_});
+      CHECK(expected[i].latlng_ == simplified[i].latlng_);
       CHECK(expected[i].z_ == simplified[i].z_);
     }
   }

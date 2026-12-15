@@ -11,10 +11,8 @@
 namespace geo {
 
 struct latlngZ {
-  using value_t = decltype(latlng::lat_);
-  value_t lat_;
-  value_t lng_;
-  value_t z_;
+  latlng latlng_{};
+  decltype(latlng::lat_) z_{0};
 };
 using polyline3d = std::vector<latlngZ>;
 using polyline2d = std::vector<latlng>;
@@ -77,8 +75,8 @@ inline std::vector<double> serialize(polyline3d const& p) {
   result.reserve(p.size() * 3);
 
   for (auto const& ll : p) {
-    result.push_back(ll.lat_);
-    result.push_back(ll.lng_);
+    result.push_back(ll.latlng_.lat_);
+    result.push_back(ll.latlng_.lng_);
     result.push_back(ll.z_);
   }
 
@@ -92,7 +90,8 @@ inline polyline deserialize(Container const& container) {
     assert(container.size() % 3 == 0);
     result.reserve(container.size() / 3);
     for (auto i = 0U; i < container.size(); i += 3) {
-      result.emplace_back(container[i], container[i + 1], container[i + 2]);
+      result.emplace_back(latlng{container[i], container[i + 1]},
+                          container[i + 2]);
     }
   } else {
     assert(container.size() % 2 == 0);
@@ -122,9 +121,9 @@ Candidate distance_to_polyline(latlng const& x, Polyline&& polyline) {
   auto best = latlng{};
   auto best_segment_idx = 0U;
   auto segment_idx = 0U;
-  auto const get = [](auto const x) consteval {
+  auto const get = [](auto const& x) {
     if constexpr (is_polyline_helper<Polyline, polyline3d>) {
-      return latlng{x.lat_, x.lng_};
+      return x.latlng_;
     } else {
       return x;
     }

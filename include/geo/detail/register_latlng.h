@@ -12,5 +12,5 @@ BOOST_GEOMETRY_REGISTER_POINT_2D(
 
 BOOST_GEOMETRY_REGISTER_POINT_2D(
     geo::latlngZ, double,
-    boost::geometry::cs::spherical_equatorial<boost::geometry::degree>, lng_,
-    lat_);
+    boost::geometry::cs::spherical_equatorial<boost::geometry::degree>,
+    latlng_.lat_, latlng_.lng_);

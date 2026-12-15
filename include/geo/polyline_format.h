@@ -49,7 +49,7 @@ struct polyline_encoder {
   }
 
   void push(latlngZ const& ll) {
-    push({ll.lat_, ll.lng_});
+    push(ll.latlng_);
 
     auto const z = std::llrint(ll.z_ * kPrecisionZ);
     push_difference(z - last_z_);
@@ -69,18 +69,20 @@ struct polyline_encoder {
       last_lat_ = lat;
       last_lng_ = lng;
       return true;
-    } else {
-      return false;
     }
+    return false;
   }
 
   bool push_nonzero_diff(latlngZ const& ll, int64_t const simplification = 0) {
-    if (push_nonzero_diff({ll.lat_, ll.lng_}, simplification)) {
+    if (push_nonzero_diff(ll.latlng_, simplification)) {
       int64_t const z = std::llrint(ll.z_ * kPrecisionZ);
       push_difference(z - last_z_);
       last_z_ = z;
+
       return true;
     }
+
+    return false;
   }
 
   void push_difference(int64_t diff) {
@@ -193,8 +195,8 @@ Polyline decode_polyline(std::string_view const str) {
       lat += read(&first, last);
       lng += read(&first, last);
       z += read(&first, last);
-      polyline.emplace_back(static_cast<double>(lat) / kPrecision,
-                            static_cast<double>(lng) / kPrecision,
+      polyline.emplace_back(latlng{static_cast<double>(lat) / kPrecision,
+                                   static_cast<double>(lng) / kPrecision},
                             static_cast<double>(z) / kPrecisionZ);
     }
   } else {  // polyline2d
