@@ -28,6 +28,9 @@ std::ostream& operator<<(std::ostream& out, latlng const& pos) {
 }
 
 double distance(latlng const& a, latlng const& b) {
+  if (a == b) {
+    return 0.0;
+  }
   return boost::geometry::distance(a, b) * kEarthRadiusMeters;
 }
 
