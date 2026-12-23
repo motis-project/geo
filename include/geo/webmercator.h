@@ -4,6 +4,7 @@
 #include <cmath>
 #include <algorithm>
 #include <iostream>
+#include <type_traits>
 
 #include "geo/constants.h"
 #include "geo/latlng.h"
@@ -52,13 +53,13 @@ using pixel_coord_t = int64_t;
 template <typename T>
 struct xy {
   xy() = default;
-  explicit xy(T const i) : xy(i, i) {}
-  xy(T const x, T const y) : x_(x), y_(y) {}
+  constexpr explicit xy(T const i) : xy(i, i) {}
+  constexpr xy(T const x, T const y) : x_(x), y_(y) {}
 
-  T const& x() const { return x_; }
-  T const& y() const { return y_; }
-  T& x() { return x_; }
-  T& y() { return y_; }
+  constexpr T const& x() const { return x_; }
+  constexpr T const& y() const { return y_; }
+  constexpr T& x() { return x_; }
+  constexpr T& y() { return y_; }
 
   double length() const { return std::sqrt(x_ * x_ + y_ * y_); }
 
@@ -69,15 +70,25 @@ struct xy {
     copy.y_ /= len;
     return copy;
   }
-  xy normal(bool left = true) const { return left ? xy{-y_, x_} : xy{y_, -x_}; }
-  double dot(xy const& o) const { return x_ * o.x_ + y_ * o.y_; }
-  double cross(xy const& o) const { return x_ * o.y_ - o.x_ * y_; }
+  constexpr xy normal(bool left = true) const {
+    return left ? xy{-y_, x_} : xy{y_, -x_};
+  }
 
-  friend xy operator+(xy const& lhs, xy const& rhs) {
+  // R: result/computation type, e.g. a wider integer type for exact results.
+  template <typename R = T>
+  constexpr R dot(xy const& o) const {
+    return R{x_} * o.x_ + R{y_} * o.y_;
+  }
+  template <typename R = T>
+  constexpr R cross(xy const& o) const {
+    return R{x_} * o.y_ - R{o.x_} * y_;
+  }
+
+  friend constexpr xy operator+(xy const& lhs, xy const& rhs) {
     return {lhs.x() + rhs.x(), lhs.y() + rhs.y()};
   }
 
-  friend xy operator-(xy const& lhs, xy const& rhs) {
+  friend constexpr xy operator-(xy const& lhs, xy const& rhs) {
     return {lhs.x() - rhs.x(), lhs.y() - rhs.y()};
   }
 
@@ -96,24 +107,31 @@ struct xy {
     v.y_ /= s;
   }
 
-  void operator+=(xy const& o) {
+  constexpr void operator+=(xy const& o) {
     x_ += o.x_;
     y_ += o.y_;
   }
 
-  void operator-=(xy const& o) {
+  constexpr void operator-=(xy const& o) {
     x_ -= o.x_;
     y_ -= o.y_;
   }
 
   bool isnan() const { return std::isnan(x_) || std::isnan(y_); }
 
-  friend bool operator==(xy const& a, xy const& b) {
-    return std::fabs(a.x_ - b.x_) < kEpsilon &&
-           std::fabs(a.y_ - b.y_) < kEpsilon;
+  // Floating point: epsilon comparison (as before). Otherwise: exact.
+  friend constexpr bool operator==(xy const& a, xy const& b) {
+    if constexpr (std::is_floating_point_v<T>) {
+      return std::fabs(a.x_ - b.x_) < kEpsilon &&
+             std::fabs(a.y_ - b.y_) < kEpsilon;
+    } else {
+      return a.x_ == b.x_ && a.y_ == b.y_;
+    }
   }
 
-  friend bool operator!=(xy const& a, xy const& b) { return !(a == b); }
+  friend constexpr bool operator!=(xy const& a, xy const& b) {
+    return !(a == b);
+  }
 
   friend std::ostream& operator<<(std::ostream& out, xy const& pos) {
     return out << "(" << pos.x_ << ", " << pos.y_ << ")";
@@ -121,6 +139,15 @@ struct xy {
 
   T x_, y_;
 };
+
+// > 0: c is left of a->b (counter-clockwise), < 0: right, 0: collinear.
+// R: type for the cross product (default: T), e.g. a wider integer type.
+template <typename R = void, typename T>
+constexpr int orientation(xy<T> const& a, xy<T> const& b, xy<T> const& c) {
+  using res_t = std::conditional_t<std::is_void_v<R>, T, R>;
+  auto const v = (b - a).template cross<res_t>(c - a);
+  return static_cast<int>(v > res_t{0}) - static_cast<int>(v < res_t{0});
+}
 
 using merc_xy = xy<merc_coord_t>;
 using pixel_xy = xy<pixel_coord_t>;
