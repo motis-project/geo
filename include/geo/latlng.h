@@ -9,6 +9,8 @@
 
 namespace geo {
 
+using morton_code_t = std::uint64_t;
+
 struct latlng {
   double lat() const noexcept { return lat_; }
   double lng() const noexcept { return lng_; }
@@ -59,7 +61,7 @@ latlng destination_point(latlng const& source, double const distance,
 
 uint32_t tile_hash_32(latlng const&);
 
-std::uint64_t morton_encode(latlng const&);
+morton_code_t morton_encode(latlng const&);
 
 }  // namespace geo
 

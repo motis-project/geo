@@ -224,7 +224,7 @@ latlng destination_point(geo::latlng const& source, double const distance,
   return geo::latlng{to_deg(lat_dest), to_deg(lon_dest)};
 }
 
-std::uint64_t morton_encode(latlng const& v) {
+morton_code_t morton_encode(latlng const& v) {
   return ufixed_latlng{v}.morton_encode();
 }
 

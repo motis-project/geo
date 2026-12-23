@@ -37,7 +37,7 @@ struct ufixed_latlng {
       : lat_{lat_double_to_ufixed(c.lat_)},
         lng_{lng_double_to_ufixed(c.lng_)} {}
 
-  std::uint64_t morton_encode() const {
+  morton_code_t morton_encode() const {
     return libmorton::morton2D_64_encode(lng_, lat_);
   }
 
